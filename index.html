@@ -212,6 +212,25 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
 .ateam .pt{font-family:'Orbitron',monospace;font-size:28px;font-weight:900;color:var(--gold);margin:4px 0 0;}
 .ateam .lb{font-size:9px;letter-spacing:2.5px;color:var(--muted);}
 
+.match-entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+.match-team-block{margin-top:14px;border:1px solid var(--border-2);border-radius:16px;padding:16px;background:rgba(0,0,0,.12);}
+.match-team-title{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2.5px;color:var(--gold);margin-bottom:12px;}
+.player-stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
+.player-stat-card{border:1px solid var(--border-2);border-radius:12px;padding:12px;background:var(--surface);}
+.player-stat-name{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1.5px;margin-bottom:10px;}
+.stat-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.stat-field{min-width:0;}
+.stat-field label{display:block;font-size:9px;letter-spacing:1.3px;color:var(--muted);margin-bottom:4px;font-weight:700;text-transform:uppercase;}
+.stat-field input{width:100%;background:var(--dark);border:1px solid var(--border);border-radius:8px;padding:9px 10px;color:var(--text);font-family:'Orbitron',monospace;font-size:13px;outline:none;}
+.stat-field input:focus{border-color:var(--gold);}
+.super-over-box{display:none;margin-top:18px;border:1px solid rgba(255,140,0,.35);border-radius:16px;padding:16px;background:linear-gradient(135deg,rgba(255,140,0,.07),rgba(255,184,0,.03));}
+.super-over-box.show{display:block;}
+.super-over-title{font-family:'Bebas Neue',sans-serif;font-size:21px;letter-spacing:2.5px;color:var(--orange);margin-bottom:4px;}
+.super-over-sub{font-size:11px;color:var(--muted);margin-bottom:12px;}
+.match-total-preview{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;color:var(--muted);font-size:12px;}
+.match-total-preview strong{color:var(--gold);font-family:'Orbitron',monospace;}
+.no-players{padding:14px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:13px;text-align:center;}
+
 /* ============ MODAL / TOAST ============ */
 .modal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;}
 .modal-box{background:linear-gradient(180deg,var(--card-2),var(--card-bg));border:2px solid var(--red);border-radius:20px;padding:32px 28px;max-width:440px;width:100%;text-align:center;animation:pop .28s cubic-bezier(.34,1.56,.64,1);}
@@ -241,6 +260,8 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
   .podium{grid-template-columns:1fr;}.pod.p1{order:-1;}
   .hide-sm{display:none;}.pt td,.pt th{padding:12px 6px;}.tname{font-size:18px;}.pts-cell{font-size:16px;}
   .rule-row{flex-wrap:wrap;}
+  .match-entry-grid{grid-template-columns:1fr;}
+  .player-stats-grid{grid-template-columns:1fr;}
 }
 </style>
 </head>
@@ -301,12 +322,29 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
 
       <div class="acard">
         <div class="atitle">➕ ADD MATCH POINTS</div>
-        <div class="arow">
-          <input class="ainput" id="match-name" placeholder="Match name (e.g. MI vs CSK — Match 1)"/>
-          <input class="ainput" id="match-date" type="date" style="max-width:190px;"/>
+        <div class="match-entry-grid">
+          <input class="ainput" id="match-date" type="date"/>
+          <select class="aselect" id="match-type">
+            <option value="normal">Normal Match</option>
+            <option value="playoff">Playoff</option>
+          </select>
         </div>
-        <div class="alabel">POINTS PER TEAM + REASON BREAKDOWN (point wise)</div>
-        <div class="pts-grid" id="pts-inputs"></div>
+        <div class="match-entry-grid">
+          <select class="aselect" id="match-team-1" onchange="renderMatchTeams()"><option value="">— Select Team 1 —</option></select>
+          <select class="aselect" id="match-team-2" onchange="renderMatchTeams()"><option value="">— Select Team 2 —</option></select>
+        </div>
+        <div class="match-entry-grid" style="grid-template-columns:minmax(0,1fr);max-width:260px;">
+          <select class="aselect" id="match-super-over" onchange="toggleSuperOver()">
+            <option value="no">Super Over: No</option>
+            <option value="yes">Super Over: Yes</option>
+          </select>
+        </div>
+        <div id="match-player-entry"></div>
+        <div class="super-over-box" id="super-over-box">
+          <div class="super-over-title">⚡ SUPER OVER STATS</div>
+          <div class="super-over-sub">Super Over points are doubled when the match is saved.</div>
+          <div id="super-over-player-entry"></div>
+        </div>
         <div class="arow" style="margin-top:16px;margin-bottom:0;"><button class="abtn" id="save-match-btn" onclick="adminAddMatch()">➕ SAVE MATCH POINTS</button></div>
       </div>
 
@@ -475,7 +513,12 @@ function setupListeners(){
   const tRef=db.ref('/teams');
   const tOff=tRef.on('value',snap=>{
     const raw=snap.val()||{}; const t={};
-    Object.entries(raw).forEach(([id,v])=>{ t[id]={name:v.name||id.toUpperCase()}; });
+    Object.entries(raw).forEach(([id,v])=>{
+      const team={...v,name:v.name||id.toUpperCase()};
+      if(team.players && !Array.isArray(team.players)) team.players=Object.values(team.players);
+      if(!Array.isArray(team.players)) team.players=[];
+      t[id]=team;
+    });
     teamsData=t;
     if(!isAdmin) $('header-user').textContent = teamsData[currentUser]?teamsData[currentUser].name:'—';
     renderAll();
@@ -711,25 +754,105 @@ function renderRules(){
 
 // ═══════════════════════ ADMIN ═══════════════════════
 function renderAdminInputs(){
-  const sig=Object.keys(teamsData).sort().map(id=>id+':'+tName(id)).join('|');
-  if(sig===teamSig) return;           // only rebuild when the team list changes (keeps typed values)
+  const sig=Object.keys(teamsData).sort().map(id=>{
+    const players=Array.isArray(teamsData[id].players)?teamsData[id].players:Object.values(teamsData[id].players||{});
+    return id+':'+tName(id)+':'+players.join(',');
+  }).join('|');
+  if(sig===teamSig) return;
   teamSig=sig;
-  const el=$('pts-inputs');
   const ids=Object.keys(teamsData);
-  el.innerHTML=ids.length?ids.map(id=>`<div class="pts-item">
-      <div class="pts-item-top"><div class="pts-label">${esc(tName(id))}</div><input class="pts-input" id="pts-${esc(id)}" type="number" min="0" step="1" placeholder="0"/></div>
-      <div id="reason-list-${esc(id)}"></div>
-      <button class="add-line" onclick="addReasonLine('${esc(id)}')">+ ADD POINT / REASON</button></div>`).join('')
-    :'<div style="color:var(--muted);font-size:13px;">No teams yet — create teams in the auction app first.</div>';
-  ids.forEach(id=>addReasonLine(id));
+  const options=ids.map(id=>`<option value="${esc(id)}">${esc(tName(id))}</option>`).join('');
+  for(const selectId of ['match-team-1','match-team-2']){
+    const select=$(selectId); if(!select) continue;
+    const prev=select.value;
+    select.innerHTML='<option value="">— Select Team —</option>'+options;
+    if(ids.includes(prev)) select.value=prev;
+  }
+  if(!$('match-date').value) $('match-date').value=today();
   $('deduct-team-sel').innerHTML='<option value="">— Select Team —</option>'+ids.map(id=>`<option value="${esc(id)}">${esc(tName(id))}</option>`).join('');
+  renderMatchTeams();
 }
-function addReasonLine(teamId){
-  const list=$('reason-list-'+teamId); if(!list) return;
-  const row=document.createElement('div'); row.className='reason-line';
-  row.innerHTML=`<span>${list.children.length+1}.</span><input placeholder="e.g. Virat scored 80 runs (+8 pts)"/><button title="Remove">✕</button>`;
-  row.querySelector('button').onclick=()=>{ row.remove(); [...list.children].forEach((r,i)=>r.querySelector('span').textContent=(i+1)+'.'); };
-  list.appendChild(row);
+function safeInputId(teamId,player,index,prefix){
+  return `${prefix}-${teamId}-${index}`;
+}
+function playerStatCard(teamId,player,index,prefix){
+  const id=safeInputId(teamId,player,index,prefix);
+  return `<div class="player-stat-card">
+    <div class="player-stat-name">${esc(player)}</div>
+    <div class="stat-inputs">
+      <div class="stat-field"><label>Runs scored</label><input id="${esc(id)}-runs" type="number" min="0" step="1" value="0"/></div>
+      <div class="stat-field"><label>Catches</label><input id="${esc(id)}-catches" type="number" min="0" step="1" value="0"/></div>
+      <div class="stat-field"><label>Run outs</label><input id="${esc(id)}-runouts" type="number" min="0" step="1" value="0"/></div>
+      <div class="stat-field"><label>Stumpings</label><input id="${esc(id)}-stumpings" type="number" min="0" step="1" value="0"/></div>
+    </div>
+  </div>`;
+}
+function renderMatchTeam(teamId,prefix,targetId){
+  const target=$(targetId); if(!target) return;
+  if(!teamId){ target.innerHTML=''; return; }
+  const team=teamsData[teamId]||{}; const players=Array.isArray(team.players)?team.players:Object.values(team.players||{});
+  const cards=players.length?players.map((player,index)=>playerStatCard(teamId,player,index,prefix)).join('')
+    :'<div class="no-players">No auction players found for this team.</div>';
+  target.innerHTML=`<div class="match-team-block"><div class="match-team-title">${esc(tName(teamId))}</div><div class="player-stats-grid">${cards}</div></div>`;
+}
+function renderMatchTeams(){
+  if(!isAdmin) return;
+  const team1=$('match-team-1')?.value||''; const team2=$('match-team-2')?.value||'';
+  const main=$('match-player-entry');
+  if(!main) return;
+  main.innerHTML='';
+  if(team1) renderMatchTeam(team1,'main', 'match-player-entry');
+  if(team2){
+    const team2Target=document.createElement('div');
+    team2Target.id='match-team-2-entry';
+    main.appendChild(team2Target);
+    renderMatchTeam(team2,'main','match-team-2-entry');
+  }
+  if(team1&&!team2) return;
+  if(team1===team2){
+    toast('Select two different teams','red');
+  }
+  if($('match-super-over')?.value==='yes') renderSuperOverTeams();
+}
+function toggleSuperOver(){
+  const box=$('super-over-box'); if(!box) return;
+  const yes=$('match-super-over').value==='yes';
+  box.classList.toggle('show',yes);
+  if(yes) renderSuperOverTeams();
+}
+function renderSuperOverTeams(){
+  const team1=$('match-team-1')?.value||''; const team2=$('match-team-2')?.value||'';
+  const target=$('super-over-player-entry'); if(!target) return;
+  target.innerHTML='';
+  if(team1) renderMatchTeam(team1,'super','super-over-player-entry');
+  if(team2){
+    const team2Target=document.createElement('div');
+    team2Target.id='super-team-2-entry';
+    target.appendChild(team2Target);
+    renderMatchTeam(team2,'super','super-team-2-entry');
+  }
+}
+function readPlayerStats(teamId,prefix){
+  const team=teamsData[teamId]||{};
+  const players=Array.isArray(team.players)?team.players:Object.values(team.players||{});
+  const stats=[];
+  players.forEach((player,index)=>{
+    const id=safeInputId(teamId,player,index,prefix);
+    stats.push({
+      player,
+      runs:Math.max(0,parseInt($(id+'-runs')?.value||'0')||0),
+      catches:Math.max(0,parseInt($(id+'-catches')?.value||'0')||0),
+      runouts:Math.max(0,parseInt($(id+'-runouts')?.value||'0')||0),
+      stumpings:Math.max(0,parseInt($(id+'-stumpings')?.value||'0')||0)
+    });
+  });
+  return stats;
+}
+function playerPoints(s){
+  let batting=Math.floor(s.runs/10);
+  if(s.runs>=150) batting*=2;
+  if(s.runs>=100) batting+=5;
+  return batting+(s.catches*1)+(s.runouts*1)+(s.stumpings*2);
 }
 function renderAdminStandings(){
   const el=$('admin-standings'); if(!el) return;
@@ -750,23 +873,54 @@ function renderDeleteMatchSelect(){
 
 async function adminAddMatch(){
   if(!isAdmin) return;
-  const name=$('match-name').value.trim(); const date=$('match-date').value;
-  if(!name){ toast('Enter a match name','red'); return; }
-  const ids=Object.keys(teamsData);
-  if(!ids.length){ toast('No teams exist yet','red'); return; }
-  const pts={}, reasons={}; let total=0;
+  const date=$('match-date').value;
+  const matchType=$('match-type').value;
+  const team1=$('match-team-1').value;
+  const team2=$('match-team-2').value;
+  const superOver=$('match-super-over').value==='yes';
+  if(!date){ toast('Select a match date','red'); return; }
+  if(!team1||!team2){ toast('Select both teams','red'); return; }
+  if(team1===team2){ toast('Select two different teams','red'); return; }
+
+  const ids=[team1,team2], pts={}, reasons={}, playerStats={};
+  let total=0;
   ids.forEach(id=>{
-    const v=parseInt($('pts-'+id)?.value||'0')||0; pts[id]=Math.max(0,v); total+=pts[id];
-    const lines=[...document.querySelectorAll('#reason-list-'+id+' input')].map(i=>i.value.trim()).filter(Boolean);
+    const stats=readPlayerStats(id,'main');
+    const superStats=superOver?readPlayerStats(id,'super'):null;
+    playerStats[id]={main:stats,superOver:superStats};
+    let teamPoints=0;
+    const lines=[];
+    stats.forEach(s=>{
+      const points=playerPoints(s);
+      teamPoints+=points;
+      if(points>0) lines.push(`${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+    });
+    if(superStats){
+      superStats.forEach(s=>{
+        const points=playerPoints(s)*2;
+        teamPoints+=points;
+        if(points>0) lines.push(`Super Over - ${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+      });
+    }
+    pts[id]=teamPoints;
+    total+=teamPoints;
     if(lines.length) reasons[id]=lines;
   });
-  if(total===0){ toast('All teams have 0 points — enter points, or mark the match as cancelled','red'); return; }
+  const name=`${tName(team1)} vs ${tName(team2)} — ${matchType==='playoff'?'Playoff':'Normal Match'}`;
+  if(total===0){ toast('No player points entered','red'); return; }
   const btn=$('save-match-btn'); btn.disabled=true;
   try{
-    await db.ref('/points/match_'+Date.now()).set({name,date:date||today(),points:pts,reasons,timestamp:Date.now()});
+    await db.ref('/points/match_'+Date.now()).set({
+      name,date,matchType,team1,team2,superOver,
+      playerStats,points:pts,reasons,timestamp:Date.now()
+    });
     toast('✅ Match saved!','green');
-    $('match-name').value=''; $('match-date').value='';
-    teamSig=''; renderAdminInputs();   // clears the inputs and reason lines
+    $('match-team-1').value=''; $('match-team-2').value='';
+    $('match-super-over').value='no';
+    $('super-over-box').classList.remove('show');
+    renderMatchTeams();
+    teamSig='';
+    renderAdminInputs();
   }catch(e){ toast('Failed: '+e.message,'red'); }
   btn.disabled=false;
 }
