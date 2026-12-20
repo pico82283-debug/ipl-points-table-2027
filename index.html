@@ -357,6 +357,29 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
       </div>
 
       <div class="acard">
+        <div class="atitle">🏆 SPECIAL TOURNAMENT AWARDS</div>
+        <div style="font-size:12px;color:var(--muted);margin:-8px 0 16px;">Search for a player, select the winner of each award, then save. Points are added to the player’s auction team.</div>
+        <div class="match-entry-grid">
+          <div class="stat-field">
+            <label>Man of the Tournament · +7 points</label>
+            <input class="ainput" id="award-search-mot" type="search" placeholder="Search players or teams" oninput="filterSpecialAwardOptions('mot')"/>
+            <select class="aselect" id="award-winner-mot"><option value="">— Select winner —</option></select>
+          </div>
+          <div class="stat-field">
+            <label>Orange Cap · +5 points</label>
+            <input class="ainput" id="award-search-orange" type="search" placeholder="Search players or teams" oninput="filterSpecialAwardOptions('orange')"/>
+            <select class="aselect" id="award-winner-orange"><option value="">— Select winner —</option></select>
+          </div>
+          <div class="stat-field">
+            <label>Purple Cap · +5 points</label>
+            <input class="ainput" id="award-search-purple" type="search" placeholder="Search players or teams" oninput="filterSpecialAwardOptions('purple')"/>
+            <select class="aselect" id="award-winner-purple"><option value="">— Select winner —</option></select>
+          </div>
+        </div>
+        <button class="abtn" id="save-awards-btn" onclick="adminSaveSpecialAwards()">🏆 SAVE SELECTED AWARDS</button>
+      </div>
+
+      <div class="acard">
         <div class="atitle">➖ DEDUCT POINTS FROM A TEAM</div>
         <div class="arow">
           <select class="aselect" id="deduct-team-sel"><option value="">— Select Team —</option></select>
@@ -447,7 +470,7 @@ let db=null, currentUser=null, isAdmin=false;
 let teamsData={};            // loaded live from /teams (created in the auction app)
 let matchesData={};          // /points
 let listeners=[], teamSig='';
-let matchMOMCandidates=[];
+let matchMOMCandidates=[], specialAwardCandidates=[];
 
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -571,12 +594,12 @@ function calcStats(){
   Object.values(matchesData).forEach(m=>{
     if(m.type==='cancelled') return;
     if(m.type==='deduction'){ if(st[m.team]) st[m.team].deducted+=(+m.amount||0); return; }
-    Object.entries(m.points||{}).forEach(([id,p])=>{ if(st[id]){ st[id].gained+=(+p||0); if(p>0) st[id].scored++; } });
+    Object.entries(m.points||{}).forEach(([id,p])=>{ if(st[id]){ st[id].gained+=(+p||0); if(p>0&&m.type!=='award') st[id].scored++; } });
   });
   Object.values(st).forEach(s=>{ s.total=Math.max(0,s.gained-s.deducted); }); // never below 0
   return st;
 }
-function playedCount(){ return Object.values(matchesData).filter(m=>m.type!=='cancelled'&&m.type!=='deduction').length; }
+function playedCount(){ return Object.values(matchesData).filter(m=>m.type!=='cancelled'&&m.type!=='deduction'&&m.type!=='award').length; }
 function ranking(st){
   const ids=Object.keys(teamsData).sort((a,b)=>st[b].total-st[a].total||tName(a).localeCompare(tName(b)));
   const rank={}; ids.forEach((id,i)=>{ rank[id]=(i>0&&st[id].total===st[ids[i-1]].total)?rank[ids[i-1]]:i+1; });
@@ -674,12 +697,21 @@ function renderMyPoints(){
     </div>
     ${gap?`<div class="gap-note">${gap}</div>`:''}
   </div>
-  <div class="mh-title">📋 MATCH HISTORY (${entries.filter(([,m])=>m.type!=='deduction'||m.team===currentUser).length})</div>`;
+  <div class="mh-title">📋 MATCH HISTORY (${entries.filter(([,m])=>m.type==='deduction'?m.team===currentUser:m.type==='award'?!!(m.points||{})[currentUser]:true).length})</div>`;
 
-  let seq=entries.filter(([,m])=>m.type!=='deduction'&&m.type!=='cancelled').length;
+  let seq=entries.filter(([,m])=>m.type!=='deduction'&&m.type!=='cancelled'&&m.type!=='award').length;
   let any=false;
   entries.forEach(([id,m])=>{
     if(m.type==='cancelled'){ any=true; html+=cancelledCard(m); return; }
+    if(m.type==='award'){
+      if(!(m.points||{})[currentUser]) return;
+      any=true;
+      const pts=m.points[currentUser]||0;
+      html+=`<div class="mcard"><div style="flex:1;min-width:0"><div class="mname">🏆 ${esc(m.name)}</div>
+        <div class="mdate">${esc(m.date||'')} · ${esc(m.player||'')}</div>${reasonsHtml(m.reasons&&m.reasons[currentUser])}</div>
+        <div class="mpts pos">+${pts}</div></div>`;
+      return;
+    }
     if(m.type==='deduction'){
       if(m.team!==currentUser) return; any=true;
       html+=`<div class="mcard deduct"><div style="flex:1"><div class="mname" style="color:var(--red)">➖ POINTS DEDUCTED</div>
@@ -702,10 +734,19 @@ function renderHistory(){
   const el=$('panel-history'); if(!el||isAdmin) return;
   const entries=sortedEntries();
   if(!entries.length){ el.innerHTML=`<div class="empty"><div class="empty-icon">📊</div><div class="empty-msg">NO HISTORY YET</div></div>`; return; }
-  let seq=entries.filter(([,m])=>m.type!=='deduction'&&m.type!=='cancelled').length;
+  let seq=entries.filter(([,m])=>m.type!=='deduction'&&m.type!=='cancelled'&&m.type!=='award').length;
   let html=`<div class="banner"><div style="font-size:24px">📊</div><div><b>POINTS HISTORY — ALL TEAMS</b><span>Live updates · Read only · Every team is visible</span></div></div>`;
   entries.forEach(([id,m])=>{
     if(m.type==='cancelled'){ html+=cancelledCard(m); return; }
+    if(m.type==='award'){
+      const rows=Object.entries(m.points||{}).map(([tid,p])=>{
+        const me=tid===currentUser;
+        return `<div class="hrow ${me?'me':''}"><div class="hrow-top"><span>${esc(tName(tid))}${me?' <span class="badge you">YOU</span>':''}</span>
+          <span class="hrow-pts" style="color:var(--green)">+${p}</span></div>${reasonsHtml(m.reasons&&m.reasons[tid],true)}</div>`;
+      }).join('');
+      html+=`<div class="hmatch"><div class="hmatch-head"><div><div class="mname">🏆 ${esc(m.name)}</div><div class="mdate">${esc(m.date||'')} · ${esc(m.player||'')}</div></div></div>${rows}</div>`;
+      return;
+    }
     if(m.type==='deduction'){
       const mine=m.team===currentUser;
       html+=`<div class="mcard deduct"><div style="flex:1"><div class="mname" style="color:var(--red)">➖ Points Deducted ${mine?'<span class="badge you">YOUR TEAM</span>':''}</div>
@@ -786,6 +827,68 @@ function renderAdminInputs(){
   if(!$('match-date').value) $('match-date').value=today();
   $('deduct-team-sel').innerHTML='<option value="">— Select Team —</option>'+ids.map(id=>`<option value="${esc(id)}">${esc(tName(id))}</option>`).join('');
   renderMatchTeams();
+  renderSpecialAwardOptions();
+}
+const SPECIAL_AWARDS=[
+  {id:'mot',name:'Man of the Tournament',points:7},
+  {id:'orange',name:'Orange Cap',points:5},
+  {id:'purple',name:'Purple Cap',points:5}
+];
+function renderSpecialAwardOptions(){
+  specialAwardCandidates=Object.entries(teamsData).flatMap(([ownerId,team])=>{
+    const players=Array.isArray(team.players)?team.players:Object.values(team.players||{});
+    return players.map(player=>({ownerId,ownerName:tName(ownerId),player,iplTeam:IPL_TEAM[player]||''}));
+  }).sort((a,b)=>a.player.localeCompare(b.player)||a.ownerName.localeCompare(b.ownerName));
+  SPECIAL_AWARDS.forEach(award=>filterSpecialAwardOptions(award.id));
+}
+function filterSpecialAwardOptions(awardId){
+  const search=$('award-search-'+awardId), select=$('award-winner-'+awardId);
+  if(!search||!select) return;
+  const previous=select.value;
+  const query=search.value.trim().toLowerCase();
+  const filtered=specialAwardCandidates.map((entry,index)=>({entry,index})).filter(({entry})=>
+    !query||`${entry.player} ${entry.ownerName} ${entry.iplTeam}`.toLowerCase().includes(query)
+  );
+  const selectedIndex=Number(previous);
+  if(previous!==''&&!filtered.some(item=>String(item.index)===previous)&&specialAwardCandidates[selectedIndex]){
+    filtered.unshift({entry:specialAwardCandidates[selectedIndex],index:selectedIndex});
+  }
+  select.innerHTML='<option value="">— Select winner —</option>'+filtered.map(({entry,index})=>
+    `<option value="${index}">${esc(entry.player)} — ${esc(entry.ownerName)}${entry.iplTeam?' ('+esc(entry.iplTeam)+')':''}</option>`
+  ).join('');
+  if(previous) select.value=previous;
+}
+async function adminSaveSpecialAwards(){
+  if(!isAdmin) return;
+  const selected=SPECIAL_AWARDS.map(award=>{
+    const value=$('award-winner-'+award.id).value;
+    return value===''?null:{award,player:specialAwardCandidates[Number(value)]};
+  }).filter(item=>item&&item.player);
+  if(!selected.length){ toast('Select at least one special award winner','red'); return; }
+  const timestamp=Date.now();
+  const updates={};
+  selected.forEach(({award,player},index)=>{
+    const name=award.name;
+    const key=`award_${timestamp}_${index}`;
+    updates[key]={
+      type:'award',name,awardType:award.id,player:player.player,
+      team:player.ownerId,teamName:player.ownerName,date:today(),
+      points:{[player.ownerId]:award.points},
+      reasons:{[player.ownerId]:[`${name} — ${player.player}: +${award.points} pts`]},
+      timestamp:timestamp+index
+    };
+  });
+  const btn=$('save-awards-btn'); btn.disabled=true;
+  try{
+    await db.ref('/points').update(updates);
+    toast(`🏆 ${selected.length} award${selected.length===1?'':'s'} saved`,'green');
+    selected.forEach(({award})=>{
+      $('award-winner-'+award.id).value='';
+      $('award-search-'+award.id).value='';
+    });
+    renderSpecialAwardOptions();
+  }catch(e){ toast('Failed: '+e.message,'red'); }
+  btn.disabled=false;
 }
 function safeInputId(teamId,player,index,prefix){
   return `${prefix}-${teamId}-${index}`;
@@ -909,7 +1012,8 @@ function renderDeleteMatchSelect(){
   const prev=sel.value;
   const m=sortedEntries();
   sel.innerHTML=m.length?m.map(([id,v])=>{
-    const label=v.type==='deduction'?`➖ DEDUCTION: ${v.teamName||tName(v.team)} −${v.amount}pts — ${v.reason} (${v.date})`
+    const label=v.type==='award'?`🏆 AWARD: ${v.name} — ${v.player} (${v.date})`
+      :v.type==='deduction'?`➖ DEDUCTION: ${v.teamName||tName(v.team)} −${v.amount}pts — ${v.reason} (${v.date})`
       :v.type==='cancelled'?`🚫 CANCELLED: ${v.name} (${v.date})`:`${v.name} (${v.date})`;
     return `<option value="${esc(id)}">${esc(label)}</option>`;
   }).join(''):'<option value="">No entries yet</option>';
