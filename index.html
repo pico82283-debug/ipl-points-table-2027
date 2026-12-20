@@ -791,6 +791,7 @@ function playerStatCard(teamId,player,index,prefix){
       <div class="stat-field"><label>Catches</label><input id="${esc(id)}-catches" type="number" min="0" step="1" value="0"/></div>
       <div class="stat-field"><label>Run outs</label><input id="${esc(id)}-runouts" type="number" min="0" step="1" value="0"/></div>
       <div class="stat-field"><label>Stumpings</label><input id="${esc(id)}-stumpings" type="number" min="0" step="1" value="0"/></div>
+      <div class="stat-field"><label>Wickets taken</label><input id="${esc(id)}-wickets" type="number" min="0" step="1" value="0"/></div>
     </div>
   </div>`;
 }
@@ -861,7 +862,8 @@ function readPlayerStats(iplTeam,prefix){
       runs:Math.max(0,parseInt($(id+'-runs')?.value||'0')||0),
       catches:Math.max(0,parseInt($(id+'-catches')?.value||'0')||0),
       runouts:Math.max(0,parseInt($(id+'-runouts')?.value||'0')||0),
-      stumpings:Math.max(0,parseInt($(id+'-stumpings')?.value||'0')||0)
+      stumpings:Math.max(0,parseInt($(id+'-stumpings')?.value||'0')||0),
+      wickets:Math.max(0,parseInt($(id+'-wickets')?.value||'0')||0)
     });
   });
   return stats;
@@ -870,7 +872,11 @@ function playerPoints(s){
   let batting=Math.floor(s.runs/10);
   if(s.runs>=150) batting*=2;
   if(s.runs>=100) batting+=5;
-  return batting+(s.catches*1)+(s.runouts*1)+(s.stumpings*2);
+  let bowling=(s.wickets||0)*2;
+  if((s.wickets||0)>=6) bowling+=12;
+  else if((s.wickets||0)>=5) bowling+=7;
+  else if((s.wickets||0)>=4) bowling+=5;
+  return batting+bowling+(s.catches*1)+(s.runouts*1)+(s.stumpings*2);
 }
 function renderAdminStandings(){
   const el=$('admin-standings'); if(!el) return;
@@ -913,7 +919,7 @@ async function adminAddMatch(){
       total+=points;
       if(points>0){
         if(!reasons[s.ownerId]) reasons[s.ownerId]=[];
-        reasons[s.ownerId].push(`${iplTeam} - ${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+        reasons[s.ownerId].push(`${iplTeam} - ${s.player}: ${points} pts (runs ${s.runs}, wickets ${s.wickets}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
       }
     });
     if(superStats){
@@ -923,7 +929,7 @@ async function adminAddMatch(){
         total+=points;
         if(points>0){
           if(!reasons[s.ownerId]) reasons[s.ownerId]=[];
-          reasons[s.ownerId].push(`${iplTeam} - Super Over - ${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+          reasons[s.ownerId].push(`${iplTeam} - Super Over - ${s.player}: ${points} pts (runs ${s.runs}, wickets ${s.wickets}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
         }
       });
     }
