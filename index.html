@@ -992,15 +992,22 @@ function readPlayerStats(iplTeam,prefix){
   });
   return stats;
 }
+function playerPointBreakdown(s){
+  const items=[];
+  const runPoints=Math.floor(s.runs/10);
+  if(runPoints) items.push({label:s.runs>=150?'Runs (150+ doubled)':'Runs',points:runPoints*(s.runs>=150?2:1)});
+  if(s.runs>=100) items.push({label:'Century bonus',points:5});
+  if(s.wickets) items.push({label:'Wickets',points:s.wickets*2});
+  if(s.wickets>=6) items.push({label:'6-wicket haul bonus (highest applicable)',points:12});
+  else if(s.wickets>=5) items.push({label:'5-wicket haul bonus (highest applicable)',points:7});
+  else if(s.wickets>=4) items.push({label:'4-wicket haul bonus (highest applicable)',points:5});
+  if(s.catches) items.push({label:'Catches',points:s.catches});
+  if(s.runouts) items.push({label:'Run outs',points:s.runouts});
+  if(s.stumpings) items.push({label:'Stumpings',points:s.stumpings*2});
+  return items;
+}
 function playerPoints(s){
-  let batting=Math.floor(s.runs/10);
-  if(s.runs>=150) batting*=2;
-  if(s.runs>=100) batting+=5;
-  let bowling=(s.wickets||0)*2;
-  if((s.wickets||0)>=6) bowling+=12;
-  else if((s.wickets||0)>=5) bowling+=7;
-  else if((s.wickets||0)>=4) bowling+=5;
-  return batting+bowling+(s.catches*1)+(s.runouts*1)+(s.stumpings*2);
+  return playerPointBreakdown(s).reduce((total,item)=>total+item.points,0);
 }
 function renderAdminStandings(){
   const el=$('admin-standings'); if(!el) return;
@@ -1043,22 +1050,24 @@ async function adminAddMatch(){
     const superStats=superOver?readPlayerStats(iplTeam,'super'):null;
     playerStats[iplTeam]={main:stats,superOver:superStats};
     stats.forEach(s=>{
-      const points=playerPoints(s);
+      const breakdown=playerPointBreakdown(s);
+      const points=breakdown.reduce((sum,item)=>sum+item.points,0);
       pts[s.ownerId]=(pts[s.ownerId]||0)+points;
       total+=points;
-      if(points>0){
+      if(breakdown.length){
         if(!reasons[s.ownerId]) reasons[s.ownerId]=[];
-        reasons[s.ownerId].push(`${iplTeam} - ${s.player}: ${points} pts (runs ${s.runs}, wickets ${s.wickets}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+        breakdown.forEach(item=>reasons[s.ownerId].push(`${iplTeam} - ${s.player} — ${item.label}: +${item.points} pts`));
       }
     });
     if(superStats){
       superStats.forEach(s=>{
-        const points=playerPoints(s)*2;
+        const breakdown=playerPointBreakdown(s);
+        const points=breakdown.reduce((sum,item)=>sum+item.points*2,0);
         pts[s.ownerId]=(pts[s.ownerId]||0)+points;
         total+=points;
-        if(points>0){
+        if(breakdown.length){
           if(!reasons[s.ownerId]) reasons[s.ownerId]=[];
-          reasons[s.ownerId].push(`${iplTeam} - Super Over - ${s.player}: ${points} pts (runs ${s.runs}, wickets ${s.wickets}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+          breakdown.forEach(item=>reasons[s.ownerId].push(`${iplTeam} - Super Over ×2 - ${s.player} — ${item.label}: +${item.points*2} pts`));
         }
       });
     }
