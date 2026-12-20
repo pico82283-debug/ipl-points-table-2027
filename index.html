@@ -230,6 +230,7 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
 .match-total-preview{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;color:var(--muted);font-size:12px;}
 .match-total-preview strong{color:var(--gold);font-family:'Orbitron',monospace;}
 .no-players{padding:14px;border:1px dashed var(--border);border-radius:10px;color:var(--muted);font-size:13px;text-align:center;}
+.owner-badge{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:20px;font-family:'Rajdhani',sans-serif;font-size:9px;letter-spacing:1px;color:var(--gold);background:rgba(255,184,0,.08);border:1px solid rgba(255,184,0,.22);vertical-align:middle;}
 
 /* ============ MODAL / TOAST ============ */
 .modal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;}
@@ -330,8 +331,8 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
           </select>
         </div>
         <div class="match-entry-grid">
-          <select class="aselect" id="match-team-1" onchange="renderMatchTeams()"><option value="">— Select Team 1 —</option></select>
-          <select class="aselect" id="match-team-2" onchange="renderMatchTeams()"><option value="">— Select Team 2 —</option></select>
+          <select class="aselect" id="match-team-1" onchange="renderMatchTeams()"><option value="">— Select IPL Team 1 —</option></select>
+          <select class="aselect" id="match-team-2" onchange="renderMatchTeams()"><option value="">— Select IPL Team 2 —</option></select>
         </div>
         <div class="match-entry-grid" style="grid-template-columns:minmax(0,1fr);max-width:260px;">
           <select class="aselect" id="match-super-over" onchange="toggleSuperOver()">
@@ -427,6 +428,12 @@ const FIREBASE_CONFIG = {
 const ADMIN_CREDS = { id:'admin', pass:'ipl@admin2025' };
 const MEDALS = ['🥇','🥈','🥉'];
 const RANK_COLORS = ['#FFB800','#cfd3de','#d98a4a','#5aa8ff','#a56bff','#34e0a1','#ff7a1a'];
+
+// Real IPL team mapping and IPL-team player ownership.
+const IPL_TEAM={"Akeal Hosein": "CSK", "Sanju Samson": "CSK", "Anshul Kamboj": "CSK", "Sarfaraz Khan": "CSK", "Ayush Mhatre": "CSK", "Shivam Dube": "CSK", "Dewald Brevis": "CSK", "Shreyas Gopal": "CSK", "Gurjapneet Singh": "CSK", "Urvil Patel": "CSK", "Jack Edwards": "CSK", "Samant Jakhar": "CSK", "Jamie Overton": "CSK", "Avesh Khan": "CSK", "Kartik Sharma": "CSK", "Tushar Deshpande": "CSK", "Mukesh Choudhary": "CSK", "Nathan Smith": "CSK", "Noor Ahmad": "CSK", "Nitish Rana": "CSK", "Rahul Chahar": "CSK", "Prashant Veer": "CSK", "Ramakrishna Ghosh": "CSK", "Daksh Kamra": "CSK", "Ruturaj Gaikwad": "CSK", "Ashutosh Sharma": "DC", "Tristan Stubbs": "DC", "Auqib Dar": "DC", "Vipraj Nigam": "DC", "Axar Patel": "DC", "Zeeshan Ansari": "DC", "David Miller": "DC", "Sonny Baker": "DC", "KL Rahul": "DC", "Paul Walter": "DC", "Kyle Jamieson": "DC", "Mahli Beardman": "DC", "Lungisani Ngidi": "DC", "Jaydev Unadkat": "DC", "Madhav Tiwari": "DC", "Sukhdeep Singh Bajwa": "DC", "Mukesh Kumar": "DC", "Ashwin Hebbar": "DC", "Prithvi Shaw": "DC", "Aryaman Singh Dhaliwal": "DC", "Rishabh Pant": "DC", "Sahil Parakh": "DC", "Sameer Rizvi": "DC", "Vivek Shelar": "DC", "Tripurana Vijay": "DC", "Anuj Rawat": "GT", "Nishant Sindhu": "GT", "Ashok Sharma": "GT", "Prasidh Krishna": "GT", "Glenn Phillips": "GT", "R. Sai Kishore": "GT", "Harshal Patel": "GT", "Rahul Tewatia": "GT", "Jason Holder": "GT", "Rashid Khan": "GT", "Jayant Yadav": "GT", "Sai Sudharsan": "GT", "Jos Buttler": "GT", "Shubman Gill": "GT", "Kagiso Rabada": "GT", "Tom Banton": "GT", "Kumar Kushagra": "GT", "Washington Sundar": "GT", "Manav Suthar": "GT", "Suryansh Shedge": "GT", "Mohammed Siraj": "GT", "Anrich Nortje": "GT", "Mohd. Arshad Khan": "GT", "Md Kounain Quraishi": "GT", "Yash Rathod": "GT", "Angkrish Raghuvanshi": "KKR", "Sunil Narine": "KKR", "Anukul Roy": "KKR", "Tim Seifert": "KKR", "Cameron Green": "KKR", "Vaibhav Arora": "KKR", "Finn Allen": "KKR", "Varun Chakaravarthy": "KKR", "Harshit Rana": "KKR", "Ben Stokes": "KKR", "Kartik Tyagi": "KKR", "Dan Lawrence": "KKR", "Manish Pandey": "KKR", "Nehal Wadhera": "KKR", "Prashant Solanki": "KKR", "Rahul Tripathi": "KKR", "Ramandeep Singh": "KKR", "Shamar Joseph": "KKR", "Rinku Singh": "KKR", "Onkar Tarmale": "KKR", "Rovman Powell": "KKR", "Sairaj Patil": "KKR", "Sarthak Ranjan": "KKR", "Yudhvir Singh": "KKR", "Saurabh Dubey": "KKR", "Abdul Samad": "LSG", "Nicholas Pooran": "LSG", "Aiden Markram": "LSG", "Prince Yadav": "LSG", "Akash Singh": "LSG", "Sam Curran": "LSG", "Akshat Raghuwanshi": "LSG", "Shahbaz Ahmed": "LSG", "Arjun Tendulkar": "LSG", "Siddharth Joon": "LSG", "Arshin Kulkarni": "LSG", "Uday Saharan": "LSG", "Ayush Badoni": "LSG", "Deepak Chahar": "LSG", "Digvesh Rathi": "LSG", "Spencer Johnson": "LSG", "Josh Inglis": "LSG", "Dushmantha Chameera": "LSG", "Kuldeep Yadav": "LSG", "Emanjot Singh Chahal": "LSG", "Mayank Yadav": "LSG", "Raj Limbani": "LSG", "Mohsin Khan": "LSG", "Rohan Rana": "LSG", "Mukul Choudhary": "LSG", "Arshdeep Singh": "MI", "Sherfane Rutherford": "MI", "Ashwani Kumar": "MI", "Suryakumar Yadav": "MI", "Corbin Bosch": "MI", "Tilak Varma": "MI", "Jasprit Bumrah": "MI", "Will Jacks": "MI", "Mitchell Santner": "MI", "Matheesha Pathirana": "MI", "Naman Dhir": "MI", "Jhathavedh Subramanyan": "MI", "Quinton de Kock": "MI", "Rahul Kumar": "MI", "Raghu Sharma": "MI", "Divyansh Joshi": "MI", "Raj Angad Bawa": "MI", "Krish Bhagat": "MI", "Rohit Sharma": "MI", "SDNV Prasad": "MI", "Ryan Rickelton": "MI", "Kartik Yadav": "MI", "Shardul Thakur": "MI", "Navpreet Singh": "MI", "Azmatullah Omarzai": "PBKS", "Vyshak Vijaykumar": "PBKS", "Ben Dwarshuis": "PBKS", "Xavier Bartlett": "PBKS", "Cooper Connolly": "PBKS", "Yash Thakur": "PBKS", "Hardik Pandya": "PBKS", "Yuzvendra Chahal": "PBKS", "Harnoor Pannu": "PBKS", "Gurnoor Singh Brar": "PBKS", "Harpreet Brar": "PBKS", "Trent Boult": "PBKS", "Marcus Stoinis": "PBKS", "Akash Deep": "PBKS", "Musheer Khan": "PBKS", "Richard Gleeson": "PBKS", "Prabhsimran Singh": "PBKS", "Nikhil Chaudhary": "PBKS", "Priyansh Arya": "PBKS", "Tejasvi Dahiya": "PBKS", "Shashank Singh": "PBKS", "Kartik Chadha": "PBKS", "Shreyas Iyer": "PBKS", "Aman Khan": "PBKS", "Vishnu Vinod": "PBKS", "Aman Rao Perala": "RR", "Sandeep Sharma": "RR", "Brijesh Sharma": "RR", "Shubham Dubey": "RR", "Dasun Shanaka": "RR", "Sushant Mishra": "RR", "Dhruv Jurel": "RR", "Vaibhav Sooryavanshi": "RR", "Donovan Ferreira": "RR", "Yash Raj Punja": "RR", "Jofra Archer": "RR", "Yashasvi Jaiswal": "RR", "Lhuan-dre Pretorius": "RR", "Nahid Rana": "RR", "Manimaran Siddharth": "RR", "James Coles": "RR", "Mohammed Shami": "RR", "Vikalp Tiwari": "RR", "Nandre Burger": "RR", "Pukhraj Mann": "RR", "Ravi Bishnoi": "RR", "Kodimela Himateja": "RR", "Ravindra Jadeja": "RR", "JJ Basson": "RR", "Riyan Parag": "RR", "Abhinandan Singh": "RCB", "Romario Shepherd": "RCB", "Bhuvneshwar Kumar": "RCB", "Suyash Sharma": "RCB", "Devdutt Padikkal": "RCB", "Tim David": "RCB", "Jacob Duffy": "RCB", "Venkatesh Iyer": "RCB", "Jitesh Sharma": "RCB", "Vicky Ostwal": "RCB", "Jordan Cox": "RCB", "Virat Kohli": "RCB", "Josh Hazlewood": "RCB", "Yash Dayal": "RCB", "Kanishk Chouhan": "RCB", "Tom Curran": "RCB", "Krunal Pandya": "RCB", "Shahrukh Khan": "RCB", "Nuwan Thushara": "RCB", "Manvanth Kumar": "RCB", "Phil Salt": "RCB", "Badal Rawat": "RCB", "Rajat Patidar": "RCB", "Pratyush Kumar": "RCB", "Rasikh Dar": "RCB", "Abhishek Sharma": "SRH", "Sakib Hussain": "SRH", "Aniket Verma": "SRH", "Salil Arora": "SRH", "Brydon Carse": "SRH", "Shivang Kumar": "SRH", "Eshan Malinga": "SRH", "Smaran Ravichandran": "SRH", "Harsh Dubey": "SRH", "T. Natarajan": "SRH", "Heinrich Klaasen": "SRH", "Bailapudi Yeswanth": "SRH", "Ishan Kishan": "SRH", "Shai Hope": "SRH", "Khaleel Ahmed": "SRH", "Ravi Singh": "SRH", "Krains Fuletra": "SRH", "Abishek Porel": "SRH", "Nathan Ellis": "SRH", "Shimron Hetmyer": "SRH", "Nitish Kumar Reddy": "SRH", "Rachin Ravindra": "SRH", "Pat Cummins": "SRH", "Abhilash Shetty": "SRH", "Praful Hinge": "SRH"};
+const IPL_TEAM_LIST=['CSK','MI','RCB','KKR','DC','SRH','RR','PBKS','GT','LSG'];
+const IPL_TEAM_COLORS={CSK:'#f9cd05',MI:'#2f7fe0',RCB:'#e5262b',KKR:'#8d5fd3',DC:'#3b82f6',SRH:'#ff8a1f',RR:'#ff4fa3',PBKS:'#ff4d4d',GT:'#5b8aa8',LSG:'#35c2d6'};
+const IPL_TEAM_NAMES={CSK:'Chennai Super Kings',MI:'Mumbai Indians',RCB:'Royal Challengers Bengaluru',KKR:'Kolkata Knight Riders',DC:'Delhi Capitals',SRH:'Sunrisers Hyderabad',RR:'Rajasthan Royals',PBKS:'Punjab Kings',GT:'Gujarat Titans',LSG:'Lucknow Super Giants'};
 
 // ═══════════════════════ STATE ═══════════════════════
 let db=null, currentUser=null, isAdmin=false;
@@ -761,7 +768,7 @@ function renderAdminInputs(){
   if(sig===teamSig) return;
   teamSig=sig;
   const ids=Object.keys(teamsData);
-  const options=ids.map(id=>`<option value="${esc(id)}">${esc(tName(id))}</option>`).join('');
+  const options=IPL_TEAM_LIST.map(code=>`<option value="${esc(code)}">${esc(IPL_TEAM_NAMES[code]||code)} (${esc(code)})</option>`).join('');
   for(const selectId of ['match-team-1','match-team-2']){
     const select=$(selectId); if(!select) continue;
     const prev=select.value;
@@ -778,7 +785,7 @@ function safeInputId(teamId,player,index,prefix){
 function playerStatCard(teamId,player,index,prefix){
   const id=safeInputId(teamId,player,index,prefix);
   return `<div class="player-stat-card">
-    <div class="player-stat-name">${esc(player)}</div>
+    <div class="player-stat-name">${esc(player)}<span class="owner-badge">${esc(tName(teamId))}</span></div>
     <div class="stat-inputs">
       <div class="stat-field"><label>Runs scored</label><input id="${esc(id)}-runs" type="number" min="0" step="1" value="0"/></div>
       <div class="stat-field"><label>Catches</label><input id="${esc(id)}-catches" type="number" min="0" step="1" value="0"/></div>
@@ -787,13 +794,23 @@ function playerStatCard(teamId,player,index,prefix){
     </div>
   </div>`;
 }
-function renderMatchTeam(teamId,prefix,targetId){
+function getOwnedPlayersForIplTeam(iplTeam){
+  const owned=[];
+  Object.entries(teamsData).forEach(([ownerId,team])=>{
+    const players=Array.isArray(team.players)?team.players:Object.values(team.players||{});
+    players.forEach(player=>{
+      if(IPL_TEAM[player]===iplTeam) owned.push({ownerId,ownerName:tName(ownerId),player});
+    });
+  });
+  return owned;
+}
+function renderMatchTeam(iplTeam,prefix,targetId){
   const target=$(targetId); if(!target) return;
-  if(!teamId){ target.innerHTML=''; return; }
-  const team=teamsData[teamId]||{}; const players=Array.isArray(team.players)?team.players:Object.values(team.players||{});
-  const cards=players.length?players.map((player,index)=>playerStatCard(teamId,player,index,prefix)).join('')
-    :'<div class="no-players">No auction players found for this team.</div>';
-  target.innerHTML=`<div class="match-team-block"><div class="match-team-title">${esc(tName(teamId))}</div><div class="player-stats-grid">${cards}</div></div>`;
+  if(!iplTeam){ target.innerHTML=''; return; }
+  const owned=getOwnedPlayersForIplTeam(iplTeam);
+  const cards=owned.length?owned.map((entry,index)=>playerStatCard(entry.ownerId,entry.player,index,prefix)).join('')
+    :'<div class="no-players">No players from this IPL team are currently owned in the auction database.</div>';
+  target.innerHTML=`<div class="match-team-block"><div class="match-team-title">${esc(iplTeam)} — REAL IPL TEAM</div><div class="player-stats-grid">${cards}</div></div>`;
 }
 function renderMatchTeams(){
   if(!isAdmin) return;
@@ -832,14 +849,15 @@ function renderSuperOverTeams(){
     renderMatchTeam(team2,'super','super-team-2-entry');
   }
 }
-function readPlayerStats(teamId,prefix){
-  const team=teamsData[teamId]||{};
-  const players=Array.isArray(team.players)?team.players:Object.values(team.players||{});
+function readPlayerStats(iplTeam,prefix){
+  const owned=getOwnedPlayersForIplTeam(iplTeam);
   const stats=[];
-  players.forEach((player,index)=>{
-    const id=safeInputId(teamId,player,index,prefix);
+  owned.forEach((entry,index)=>{
+    const id=safeInputId(entry.ownerId,entry.player,index,prefix);
     stats.push({
-      player,
+      ownerId:entry.ownerId,
+      ownerName:entry.ownerName,
+      player:entry.player,
       runs:Math.max(0,parseInt($(id+'-runs')?.value||'0')||0),
       catches:Math.max(0,parseInt($(id+'-catches')?.value||'0')||0),
       runouts:Math.max(0,parseInt($(id+'-runouts')?.value||'0')||0),
@@ -883,30 +901,34 @@ async function adminAddMatch(){
   if(team1===team2){ toast('Select two different teams','red'); return; }
 
   const ids=[team1,team2], pts={}, reasons={}, playerStats={};
+  Object.keys(teamsData).forEach(ownerId=>{ pts[ownerId]=0; });
   let total=0;
-  ids.forEach(id=>{
-    const stats=readPlayerStats(id,'main');
-    const superStats=superOver?readPlayerStats(id,'super'):null;
-    playerStats[id]={main:stats,superOver:superStats};
-    let teamPoints=0;
-    const lines=[];
+  ids.forEach(iplTeam=>{
+    const stats=readPlayerStats(iplTeam,'main');
+    const superStats=superOver?readPlayerStats(iplTeam,'super'):null;
+    playerStats[iplTeam]={main:stats,superOver:superStats};
     stats.forEach(s=>{
       const points=playerPoints(s);
-      teamPoints+=points;
-      if(points>0) lines.push(`${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+      pts[s.ownerId]=(pts[s.ownerId]||0)+points;
+      total+=points;
+      if(points>0){
+        if(!reasons[s.ownerId]) reasons[s.ownerId]=[];
+        reasons[s.ownerId].push(`${iplTeam} - ${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+      }
     });
     if(superStats){
       superStats.forEach(s=>{
         const points=playerPoints(s)*2;
-        teamPoints+=points;
-        if(points>0) lines.push(`Super Over - ${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+        pts[s.ownerId]=(pts[s.ownerId]||0)+points;
+        total+=points;
+        if(points>0){
+          if(!reasons[s.ownerId]) reasons[s.ownerId]=[];
+          reasons[s.ownerId].push(`${iplTeam} - Super Over - ${s.player}: ${points} pts (runs ${s.runs}, catches ${s.catches}, run outs ${s.runouts}, stumpings ${s.stumpings})`);
+        }
       });
     }
-    pts[id]=teamPoints;
-    total+=teamPoints;
-    if(lines.length) reasons[id]=lines;
   });
-  const name=`${tName(team1)} vs ${tName(team2)} — ${matchType==='playoff'?'Playoff':'Normal Match'}`;
+  const name=`${team1} vs ${team2} — ${matchType==='playoff'?'Playoff':'Normal Match'}`;
   if(total===0){ toast('No player points entered','red'); return; }
   const btn=$('save-match-btn'); btn.disabled=true;
   try{
