@@ -346,6 +346,13 @@ tr.r1 .rk{color:var(--gold);} tr.r2 .rk{color:var(--silver);} tr.r3 .rk{color:va
           <div class="super-over-sub">Super Over points are doubled when the match is saved.</div>
           <div id="super-over-player-entry"></div>
         </div>
+        <div class="match-team-block" style="margin-top:18px;">
+          <div class="match-team-title">🏆 MAN OF THE MATCH</div>
+          <div class="alabel" style="margin-top:0;">SELECT PLAYER · +1 BONUS POINT TO THEIR AUCTION TEAM</div>
+          <select class="aselect" id="match-mom-select">
+            <option value="">— Select Man of the Match —</option>
+          </select>
+        </div>
         <div class="arow" style="margin-top:16px;margin-bottom:0;"><button class="abtn" id="save-match-btn" onclick="adminAddMatch()">➕ SAVE MATCH POINTS</button></div>
       </div>
 
@@ -440,6 +447,7 @@ let db=null, currentUser=null, isAdmin=false;
 let teamsData={};            // loaded live from /teams (created in the auction app)
 let matchesData={};          // /points
 let listeners=[], teamSig='';
+let matchMOMCandidates=[];
 
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $ = id => document.getElementById(id);
@@ -809,7 +817,7 @@ function renderMatchTeam(iplTeam,prefix,targetId){
   const target=$(targetId); if(!target) return;
   if(!iplTeam){ target.innerHTML=''; return; }
   const owned=getOwnedPlayersForIplTeam(iplTeam);
-  const cards=owned.length?owned.map((entry,index)=>playerStatCard(entry.ownerId,entry.player,index,prefix)).join('')
+  const cards=owned.length?owned.map((entry,index)=>playerStatCard(entry.ownerId,entry.player,`${iplTeam}-${index}`,prefix)).join('')
     :'<div class="no-players">No players from this IPL team are currently owned in the auction database.</div>';
   target.innerHTML=`<div class="match-team-block"><div class="match-team-title">${esc(iplTeam)} — REAL IPL TEAM</div><div class="player-stats-grid">${cards}</div></div>`;
 }
@@ -830,7 +838,20 @@ function renderMatchTeams(){
   if(team1===team2){
     toast('Select two different teams','red');
   }
+  renderManOfMatchOptions();
   if($('match-super-over')?.value==='yes') renderSuperOverTeams();
+}
+function renderManOfMatchOptions(){
+  const select=$('match-mom-select');
+  if(!select) return;
+  const previous=select.value;
+  const teams=[$('match-team-1')?.value||'',$('match-team-2')?.value||''];
+  matchMOMCandidates=teams.flatMap(getOwnedPlayersForIplTeam);
+  const options=matchMOMCandidates.map((entry,index)=>
+    `<option value="${index}">${esc(entry.player)} — ${esc(entry.ownerName)} (${esc(IPL_TEAM[entry.player]||'')})</option>`
+  ).join('');
+  select.innerHTML='<option value="">— Select Man of the Match —</option>'+options;
+  if(previous&&Number(previous)<matchMOMCandidates.length) select.value=previous;
 }
 function toggleSuperOver(){
   const box=$('super-over-box'); if(!box) return;
@@ -854,7 +875,7 @@ function readPlayerStats(iplTeam,prefix){
   const owned=getOwnedPlayersForIplTeam(iplTeam);
   const stats=[];
   owned.forEach((entry,index)=>{
-    const id=safeInputId(entry.ownerId,entry.player,index,prefix);
+    const id=safeInputId(entry.ownerId,entry.player,`${iplTeam}-${index}`,prefix);
     stats.push({
       ownerId:entry.ownerId,
       ownerName:entry.ownerName,
@@ -905,6 +926,10 @@ async function adminAddMatch(){
   if(!date){ toast('Select a match date','red'); return; }
   if(!team1||!team2){ toast('Select both teams','red'); return; }
   if(team1===team2){ toast('Select two different teams','red'); return; }
+  const momIndex=$('match-mom-select').value;
+  if(momIndex===''){ toast('Select the Man of the Match','red'); return; }
+  const manOfTheMatch=matchMOMCandidates[Number(momIndex)];
+  if(!manOfTheMatch){ toast('Man of the Match selection is no longer available','red'); return; }
 
   const ids=[team1,team2], pts={}, reasons={}, playerStats={};
   Object.keys(teamsData).forEach(ownerId=>{ pts[ownerId]=0; });
@@ -934,18 +959,23 @@ async function adminAddMatch(){
       });
     }
   });
+  pts[manOfTheMatch.ownerId]=(pts[manOfTheMatch.ownerId]||0)+1;
+  total+=1;
+  if(!reasons[manOfTheMatch.ownerId]) reasons[manOfTheMatch.ownerId]=[];
+  reasons[manOfTheMatch.ownerId].push(`🏆 Man of the Match — ${manOfTheMatch.player}: +1 pt`);
   const name=`${team1} vs ${team2} — ${matchType==='playoff'?'Playoff':'Normal Match'}`;
-  if(total===0){ toast('No player points entered','red'); return; }
   const btn=$('save-match-btn'); btn.disabled=true;
   try{
     await db.ref('/points/match_'+Date.now()).set({
       name,date,matchType,team1,team2,superOver,
-      playerStats,points:pts,reasons,timestamp:Date.now()
+      playerStats,manOfTheMatch:{player:manOfTheMatch.player,ownerId:manOfTheMatch.ownerId,ownerName:manOfTheMatch.ownerName,points:1},
+      points:pts,reasons,timestamp:Date.now()
     });
     toast('✅ Match saved!','green');
     $('match-team-1').value=''; $('match-team-2').value='';
     $('match-super-over').value='no';
     $('super-over-box').classList.remove('show');
+    $('match-mom-select').value='';
     renderMatchTeams();
     teamSig='';
     renderAdminInputs();
